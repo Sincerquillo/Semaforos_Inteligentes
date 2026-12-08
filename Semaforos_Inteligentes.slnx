@@ -1,0 +1,31 @@
+<Solution>
+  <Folder Name="/database/">
+    <File Path="database/README.md" />
+    <File Path="database/generar-scripts.ps1" />
+    <File Path="database/scripts/00_crear_base_de_datos.sql" />
+    <File Path="database/scripts/01_Inicial.sql" />
+    <File Path="database/scripts/02_Fase6.sql" />
+    <File Path="database/scripts/03_Fase7.sql" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="docs/conexion-arduino.md" />
+    <File Path="docs/emergencias.md" />
+    <File Path="docs/ESPECIFICACION.md" />
+    <File Path="docs/guia-pines-y-cableado.md" />
+    <File Path="docs/historial-rendimiento-y-parametros.md" />
+    <File Path="docs/interseccion-b-y-coordinacion.md" />
+    <File Path="docs/mapa-en-vivo.md" />
+    <File Path="docs/modelo-de-datos.md" />
+    <File Path="docs/PROGRESO.md" />
+    <File Path="docs/usuarios-y-permisos.md" />
+  </Folder>
+  <Folder Name="/firmware/">
+    <File Path="Semaforos_Inteligentes/Semaforos_Inteligentes.ino" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Semaforos_Inteligentes.Web/Semaforos_Inteligentes.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Semaforos_Inteligentes.Tests/Semaforos_Inteligentes.Tests.csproj" />
+  </Folder>
+</Solution>

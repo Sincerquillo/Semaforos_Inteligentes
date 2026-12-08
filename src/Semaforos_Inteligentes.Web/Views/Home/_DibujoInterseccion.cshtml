@@ -1,0 +1,105 @@
+@model string
+@{
+    // Dibujo esquemático de una intersección (Fase 7). Lo fijo (calles, carriles, líneas de
+    // pare) va aquí; wwwroot/js/mapa.js actualiza cada segundo luces, sensores, vehículos,
+    // fila y coordinación. Se maneja por la derecha: los vehículos que llegan del Norte
+    // bajan por el carril izquierdo del dibujo, los del Este van por el de arriba, etc.
+    // Los sensores van a 18, 44 y 70 unidades de la línea de pare (S1 es el más cercano).
+    string p = Model.ToLowerInvariant();
+    bool esB = Model == "B";
+}
+<svg viewBox="0 0 400 400" class="dibujo-interseccion sin-datos" id="dibujo-@p" data-interseccion="@Model"
+     role="img" aria-labelledby="titulo-dibujo-@p desc-dibujo-@p">
+    <title id="titulo-dibujo-@p">Intersección @Model@(esB ? " (virtual)" : "")</title>
+    <desc id="desc-dibujo-@p">Sin datos actualizados.</desc>
+
+    @* Calles: Norte–Sur y Este–Oeste, con dos carriles cada una. *@
+    <rect class="calzada" x="160" y="0" width="80" height="400" />
+    <rect class="calzada" x="0" y="160" width="400" height="80" />
+    <path class="borde-calzada" d="M160 0V160H0 M240 0V160H400 M160 400V240H0 M240 400V240H400" />
+    <path class="linea-centro" d="M200 0V156 M200 244V400 M0 200H156 M244 200H400" />
+
+    @* Corredor Este–Oeste: toda la calle Este–Oeste. *@
+    <g class="corredor">
+        <rect x="0" y="160" width="400" height="80" />
+        <line x1="0" y1="200" x2="400" y2="200" />
+    </g>
+
+    @* Líneas de pare de cada acceso (el carril por el que llegan los vehículos). *@
+    <path class="linea-pare" d="M160 158H200 M200 242H240 M242 160V200 M158 200V240" />
+
+    @* Sensores S1, S2 y S3 de cada acceso. *@
+    <rect class="detector" data-acceso="Norte" x="168" y="135" width="24" height="10" rx="2" />
+    <rect class="detector" data-acceso="Norte" x="168" y="109" width="24" height="10" rx="2" />
+    <rect class="detector" data-acceso="Norte" x="168" y="83" width="24" height="10" rx="2" />
+    <rect class="detector" data-acceso="Sur" x="208" y="255" width="24" height="10" rx="2" />
+    <rect class="detector" data-acceso="Sur" x="208" y="281" width="24" height="10" rx="2" />
+    <rect class="detector" data-acceso="Sur" x="208" y="307" width="24" height="10" rx="2" />
+    <rect class="detector" data-acceso="Este" x="255" y="168" width="10" height="24" rx="2" />
+    <rect class="detector" data-acceso="Este" x="281" y="168" width="10" height="24" rx="2" />
+    <rect class="detector" data-acceso="Este" x="307" y="168" width="10" height="24" rx="2" />
+    <rect class="detector" data-acceso="Oeste" x="135" y="208" width="10" height="24" rx="2" />
+    <rect class="detector" data-acceso="Oeste" x="109" y="208" width="10" height="24" rx="2" />
+    <rect class="detector" data-acceso="Oeste" x="83" y="208" width="10" height="24" rx="2" />
+
+    @* Vehículos simulados: solo en B (sección 3). *@
+    @if (esB)
+    {
+        <g class="vehiculos" data-acceso="Norte"></g>
+        <g class="vehiculos" data-acceso="Sur"></g>
+        <g class="vehiculos" data-acceso="Este"></g>
+        <g class="vehiculos" data-acceso="Oeste"></g>
+    }
+
+    @* Retención (coordinación): el acceso no recibe verde. *@
+    <g class="retencion" data-acceso="Norte"><rect x="160" y="0" width="40" height="156" /><text x="180" y="40" transform="rotate(-90 180 40)" dy="4">Retenido</text></g>
+    <g class="retencion" data-acceso="Sur"><rect x="200" y="244" width="40" height="156" /><text x="220" y="360" transform="rotate(-90 220 360)" dy="4">Retenido</text></g>
+    <g class="retencion" data-acceso="Este"><rect x="244" y="160" width="156" height="40" /><text x="360" y="184">Retenido</text></g>
+    <g class="retencion" data-acceso="Oeste"><rect x="0" y="200" width="156" height="40" /><text x="40" y="224">Retenido</text></g>
+
+    @* Semáforos: rojo, amarillo y verde siempre en el mismo orden (no se depende solo del color). *@
+    <g class="cabeza" data-acceso="Norte">
+        <rect class="cabeza-caja" x="136" y="110" width="18" height="46" rx="4" />
+        <circle class="lampara lampara-roja" cx="145" cy="121" r="5" />
+        <circle class="lampara lampara-amarilla" cx="145" cy="133" r="5" />
+        <circle class="lampara lampara-verde" cx="145" cy="145" r="5" />
+    </g>
+    <g class="cabeza" data-acceso="Sur">
+        <rect class="cabeza-caja" x="246" y="244" width="18" height="46" rx="4" />
+        <circle class="lampara lampara-roja" cx="255" cy="255" r="5" />
+        <circle class="lampara lampara-amarilla" cx="255" cy="267" r="5" />
+        <circle class="lampara lampara-verde" cx="255" cy="279" r="5" />
+    </g>
+    <g class="cabeza" data-acceso="Este">
+        <rect class="cabeza-caja" x="244" y="136" width="46" height="18" rx="4" />
+        <circle class="lampara lampara-roja" cx="255" cy="145" r="5" />
+        <circle class="lampara lampara-amarilla" cx="267" cy="145" r="5" />
+        <circle class="lampara lampara-verde" cx="279" cy="145" r="5" />
+    </g>
+    <g class="cabeza" data-acceso="Oeste">
+        <rect class="cabeza-caja" x="110" y="246" width="46" height="18" rx="4" />
+        <circle class="lampara lampara-roja" cx="121" cy="255" r="5" />
+        <circle class="lampara lampara-amarilla" cx="133" cy="255" r="5" />
+        <circle class="lampara lampara-verde" cx="145" cy="255" r="5" />
+    </g>
+
+    @* Lugar de cada acceso en la fila de espera. *@
+    <g class="posicion-fila" data-acceso="Norte"><circle cx="122" cy="133" r="9" /><text x="122" y="133"></text></g>
+    <g class="posicion-fila" data-acceso="Sur"><circle cx="278" cy="267" r="9" /><text x="278" y="267"></text></g>
+    <g class="posicion-fila" data-acceso="Este"><circle cx="267" cy="122" r="9" /><text x="267" y="122"></text></g>
+    <g class="posicion-fila" data-acceso="Oeste"><circle cx="133" cy="278" r="9" /><text x="133" y="278"></text></g>
+
+    <text class="nombre-acceso" x="248" y="16">Norte</text>
+    <text class="nombre-acceso" x="152" y="394" text-anchor="end">Sur</text>
+    <text class="nombre-acceso" x="396" y="152" text-anchor="end">Este</text>
+    <text class="nombre-acceso" x="4" y="256">Oeste</text>
+
+    <text class="texto-fase" x="200" y="198"></text>
+    <text class="texto-tiempo" x="200" y="216"></text>
+
+    @* Sin datos actualizados: nunca se muestran luces que podrían no ser reales. *@
+    <g class="velo">
+        <rect x="0" y="0" width="400" height="400" />
+        <text x="200" y="205">Sin datos actualizados</text>
+    </g>
+</svg>

@@ -1,0 +1,26 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [
+        "run", "--project", "src/Semaforos_Inteligentes.Web", "--launch-profile", "http", "--",
+        "--ConnectionStrings:SemaforosInteligentes=Server=127.0.0.1,1;Database=SinBaseDeDatos;Trusted_Connection=True;TrustServerCertificate=True;Connect Timeout=2",
+        "--Arduino:Puerto="
+      ],
+      "port": 5133
+    },
+    {
+      "name": "web-emulador",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [
+        "run", "--project", "src/Semaforos_Inteligentes.Web", "--launch-profile", "http", "--",
+        "--ConnectionStrings:SemaforosInteligentes=Server=127.0.0.1,1;Database=SinBaseDeDatos;Trusted_Connection=True;TrustServerCertificate=True;Connect Timeout=2",
+        "--Arduino:UsarEmulador=true",
+        "--Arduino:EmuladorLlegadasPorMinuto=12"
+      ],
+      "port": 5133
+    }
+  ]
+}

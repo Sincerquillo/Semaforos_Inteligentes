@@ -1,0 +1,41 @@
+@model IReadOnlyList<DefinicionPermiso>
+@{
+    ViewData["Title"] = "Permisos por perfil";
+    var perfiles = Enum.GetValues<PerfilUsuario>();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Permisos por perfil</h1>
+    <a asp-action="Usuarios" class="btn btn-outline-secondary">Volver a las cuentas</a>
+</div>
+
+<p class="text-body-secondary">
+    Esta tabla sale de la misma definición que usa el servidor para autorizar cada pantalla y cada acción
+    (sección 8.1 de la especificación). Ocultar un botón no basta: el servidor comprueba el perfil en cada petición.
+</p>
+
+<div class="table-responsive">
+    <table class="table align-middle text-center" id="tabla-permisos">
+        <thead>
+            <tr>
+                <th class="text-start">Permiso</th>
+                @foreach (var perfil in perfiles)
+                {
+                    <th>@Permisos.NombrePerfil(perfil)</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var permiso in Model)
+            {
+                <tr>
+                    <td class="text-start">@permiso.Descripcion</td>
+                    @foreach (var perfil in perfiles)
+                    {
+                        <td>@(permiso.Perfiles.Contains(perfil) ? "✓" : "—")</td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

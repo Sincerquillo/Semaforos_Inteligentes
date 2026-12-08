@@ -1,0 +1,98 @@
+@model EmergenciasViewModel
+@{
+    ViewData["Title"] = "Emergencias";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="titulo-pagina">Emergencias</h1>
+        <p class="mb-0 text-body-secondary">Solicitudes de prioridad para vehículos de emergencia en A y en B.</p>
+    </div>
+    <p class="mb-0 small text-body-secondary" id="estado-lista" role="status">La lista se actualiza cada 2 segundos.</p>
+</div>
+
+@if (TempData["Aviso"] is string aviso)
+{
+    <div class="alert alert-secondary" role="status" id="aviso-emergencias">@aviso</div>
+}
+@if (ViewData["ErrorBase"] is string error)
+{
+    <div class="alert alert-warning" role="alert">@error</div>
+}
+
+<div class="row g-4">
+    @if (Model.PuedeCrear)
+    {
+        <div class="col-lg-4">
+            <section class="panel panel-emergencia" id="panel-solicitud" aria-labelledby="titulo-solicitud">
+                <h2 id="titulo-solicitud">Nueva solicitud</h2>
+                <form asp-action="Crear" method="post" id="form-emergencia" class="row g-2">
+                    <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
+                    <div class="col-6">
+                        <label asp-for="Formulario.Interseccion" class="form-label"></label>
+                        <select asp-for="Formulario.Interseccion" class="form-select">
+                            <option value="A">A (maqueta)</option>
+                            <option value="B">B (virtual)</option>
+                        </select>
+                        <span asp-validation-for="Formulario.Interseccion" class="text-danger small"></span>
+                    </div>
+                    <div class="col-6">
+                        <label asp-for="Formulario.Acceso" class="form-label"></label>
+                        <select asp-for="Formulario.Acceso" class="form-select">
+                            @foreach (var acceso in Enum.GetValues<Orientacion>())
+                            {
+                                <option value="@acceso.ToString()">@ServicioEmergencias.Nombre(acceso)</option>
+                            }
+                        </select>
+                        <span asp-validation-for="Formulario.Acceso" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Formulario.TipoVehiculo" class="form-label"></label>
+                        <select asp-for="Formulario.TipoVehiculo" class="form-select">
+                            @foreach (var tipo in Enum.GetValues<TipoVehiculoEmergencia>())
+                            {
+                                <option value="@tipo.ToString()">@ServicioEmergencias.NombreVehiculo(tipo)</option>
+                            }
+                        </select>
+                        <span asp-validation-for="Formulario.TipoVehiculo" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Formulario.Descripcion" class="form-label"></label>
+                        <textarea asp-for="Formulario.Descripcion" class="form-control" rows="2"
+                                  maxlength="@ServicioEmergencias.LargoMaximoDescripcion"
+                                  placeholder="Por ejemplo: ambulancia con paciente hacia el hospital"></textarea>
+                        <span asp-validation-for="Formulario.Descripcion" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary">Solicitar prioridad</button>
+                    </div>
+                </form>
+                <p class="small text-body-secondary mt-2 mb-0">
+                    La solicitud se envía enseguida al controlador. El verde actual pasa a amarillo y despeje, y después el
+                    acceso pedido recibe el verde de emergencia durante <code>EMG</code> (10 s por defecto). Cada intersección
+                    atiende una emergencia a la vez: las demás esperan su turno.
+                </p>
+                <p class="small text-body-secondary mt-2 mb-0">
+                    El sistema no comprueba que el vehículo exista ni que la emergencia sea real.
+                </p>
+            </section>
+        </div>
+    }
+
+    <div class="@(Model.PuedeCrear ? "col-lg-8" : "col-12")">
+        <div id="lista-emergencias" data-url="@Url.Action("Lista")" aria-live="polite">
+            <partial name="_Lista" model="Model" />
+        </div>
+        @if (!Model.PuedeCrear)
+        {
+            <p class="small text-body-secondary mb-0">
+                El operador no crea solicitudes (PC-04): puede rechazar las pendientes. Crean solicitudes el administrador y
+                el solicitante de emergencia.
+            </p>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/emergencias.js" asp-append-version="true"></script>
+}

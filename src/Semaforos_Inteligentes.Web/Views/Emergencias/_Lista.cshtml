@@ -1,0 +1,134 @@
+@model EmergenciasViewModel
+@{
+    // Hora de Santo Domingo; en la base todo está en UTC.
+    string Segundos(double? s) => s is { } valor ? $"{valor:0} s" : "";
+}
+
+<section class="panel" id="panel-abiertas" aria-labelledby="titulo-abiertas">
+    <h2 id="titulo-abiertas">En curso <span class="text-body-secondary fw-normal">(@Model.Abiertas.Count)</span></h2>
+    @if (Model.Abiertas.Count == 0)
+    {
+        <p class="text-body-secondary" id="sin-abiertas">No hay solicitudes pendientes ni en verde.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle tabla-emergencias" id="tabla-abiertas">
+                <thead>
+                    <tr>
+                        <th scope="col">N.º</th>
+                        <th scope="col">Recibida</th>
+                        <th scope="col">Acceso</th>
+                        <th scope="col">Vehículo</th>
+                        <th scope="col">Solicitante</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Qué hizo el sistema</th>
+                        <th scope="col" class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var fila in Model.Abiertas)
+                    {
+                        <tr id="solicitud-@fila.Id" data-estado="@fila.Estado">
+                            <td>#@fila.Id</td>
+                            <td>@HoraLocal.Hora(fila.RecepcionUtc)</td>
+                            <td>@fila.Acceso de @fila.Interseccion</td>
+                            <td><strong>@fila.Vehiculo</strong><div class="small text-body-secondary descripcion">@fila.Descripcion</div></td>
+                            <td>@fila.Solicitante @(fila.EsPropia ? "(usted)" : "")</td>
+                            <td>
+                                <span class="estado-emergencia estado-@(fila.Estado == "En verde" ? "verde" : "pendiente")">@fila.Estado</span>
+                                @if (fila.Etapa != "")
+                                {
+                                    <div class="small text-body-secondary">@fila.Etapa</div>
+                                }
+                                @if (fila.VerdeUtc is { } verde)
+                                {
+                                    <div class="small text-body-secondary">desde @HoraLocal.Hora(verde) (a los @Segundos(fila.SegundosHastaVerde))</div>
+                                }
+                            </td>
+                            <td class="small">@fila.Accion</td>
+                            <td class="text-end">
+                                <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+                                    @if (fila.PuedeRechazar)
+                                    {
+                                        <form asp-controller="Emergencias" asp-action="Rechazar" asp-route-id="@fila.Id" method="post"
+                                              onsubmit="return confirm('¿Rechazar la solicitud #@fila.Id? Si ya se envió, el controlador la descarta.');">
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary">Rechazar</button>
+                                        </form>
+                                    }
+                                    @if (fila.PuedeCancelar)
+                                    {
+                                        <form asp-controller="Emergencias" asp-action="Cancelar" asp-route-id="@fila.Id" method="post"
+                                              onsubmit="return confirm('¿Cancelar la solicitud #@fila.Id? Si ya tiene el verde, pasa a amarillo enseguida.');">
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary">Cancelar</button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section class="panel" id="panel-terminadas" aria-labelledby="titulo-terminadas">
+    <h2 id="titulo-terminadas">Terminadas <span class="text-body-secondary fw-normal">(las @Semaforos_Inteligentes.Web.Controllers.EmergenciasController.TerminadasQueSeMuestran más recientes)</span></h2>
+    @if (Model.Terminadas.Count == 0)
+    {
+        <p class="text-body-secondary mb-0">Todavía no hay solicitudes terminadas.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle tabla-emergencias" id="tabla-terminadas">
+                <thead>
+                    <tr>
+                        <th scope="col">N.º</th>
+                        <th scope="col">Recibida</th>
+                        <th scope="col">Acceso</th>
+                        <th scope="col">Vehículo</th>
+                        <th scope="col">Solicitante</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Verde</th>
+                        <th scope="col">Cierre</th>
+                        <th scope="col">Qué hizo el sistema</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var fila in Model.Terminadas)
+                    {
+                        <tr id="solicitud-@fila.Id" data-estado="@fila.Estado">
+                            <td>#@fila.Id</td>
+                            <td>@HoraLocal.FechaHora(fila.RecepcionUtc)</td>
+                            <td>@fila.Acceso de @fila.Interseccion</td>
+                            <td><strong>@fila.Vehiculo</strong><div class="small text-body-secondary descripcion">@fila.Descripcion</div></td>
+                            <td>@fila.Solicitante @(fila.EsPropia ? "(usted)" : "")</td>
+                            <td>
+                                @fila.Estado
+                                @if (fila.CerradaPor is { } quien)
+                                {
+                                    <div class="small text-body-secondary">por @quien</div>
+                                }
+                            </td>
+                            <td>
+                                @if (fila.VerdeUtc is { } verde)
+                                {
+                                    @HoraLocal.Hora(verde)
+                                    <div class="small text-body-secondary">a los @Segundos(fila.SegundosHastaVerde)</div>
+                                }
+                                else
+                                {
+                                    <span class="text-body-secondary">—</span>
+                                }
+                            </td>
+                            <td>@(fila.CierreUtc is { } cierre ? HoraLocal.Hora(cierre) : "")</td>
+                            <td class="small">@fila.Accion</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

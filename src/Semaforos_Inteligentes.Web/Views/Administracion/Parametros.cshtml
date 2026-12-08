@@ -1,0 +1,105 @@
+@model ParametrosViewModel
+@{
+    ViewData["Title"] = "Parámetros";
+    var grupos = new (GrupoParametro Grupo, string Titulo, string Explicacion)[]
+    {
+        (GrupoParametro.Tiempos, "Tiempos del controlador",
+            "Se envían enseguida a A (comando T) y a B. Si A no está conectada, los recibe al reconectarse. El controlador vuelve a validar cada valor."),
+        (GrupoParametro.Coordinacion, "Coordinación A–B",
+            "Los usa el servidor desde la próxima vuelta, sin reiniciar. También usa el verde mínimo (VMIN) y la extensión (EXT)."),
+        (GrupoParametro.Desempate, "Desempate",
+            "Orden en que entran a la fila los accesos que piden paso a la vez. Solo cambia B: el firmware de A no tiene un comando para esto (PC-14) y sigue con N, S, E, O."),
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h3 mb-0">Parámetros</h1>
+    <div class="d-flex gap-2">
+        <a asp-action="Usuarios" class="btn btn-outline-secondary">Cuentas</a>
+        <a asp-action="TablaPermisos" class="btn btn-outline-secondary">Permisos por perfil</a>
+    </div>
+</div>
+
+@if (TempData["Aviso"] is string aviso)
+{
+    <div class="alert alert-secondary" role="status" id="aviso-parametros">@aviso</div>
+}
+@if (Model.Errores.Count > 0)
+{
+    <div class="alert alert-warning" role="alert" id="errores-parametros">
+        <p class="mb-1">No se guardó ningún cambio: corrijan estos valores.</p>
+        <ul class="mb-0">
+            @foreach (var error in Model.Errores)
+            {
+                <li>@error</li>
+            }
+        </ul>
+    </div>
+}
+
+<form asp-action="Parametros" method="post" id="form-parametros">
+    @foreach (var (grupo, titulo, explicacion) in grupos)
+    {
+        <section class="panel" aria-labelledby="grupo-@grupo">
+            <h2 id="grupo-@grupo">@titulo</h2>
+            <p class="small text-body-secondary">@explicacion</p>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle tabla-parametros">
+                    <thead>
+                        <tr>
+                            <th scope="col">Parámetro</th>
+                            <th scope="col">Valor</th>
+                            <th scope="col">Límites</th>
+                            <th scope="col">Último cambio</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var parametro in Model.Parametros.Where(p => p.Definicion.Grupo == grupo))
+                        {
+                            var d = parametro.Definicion;
+                            string id = $"valor-{d.Clave}";
+                            <tr>
+                                <td>
+                                    <label for="@id"><strong>@d.Nombre</strong> <code>@d.Clave</code></label>
+                                    <div class="small text-body-secondary">@d.Explicacion</div>
+                                </td>
+                                <td class="celda-valor">
+                                    @if (d.Grupo == GrupoParametro.Desempate)
+                                    {
+                                        <input id="@id" name="Valores[@d.Clave]" value="@Model.Valor(parametro)" class="form-control form-control-sm"
+                                               maxlength="4" pattern="[NnSsEeOo]{4}" autocomplete="off" spellcheck="false" />
+                                    }
+                                    else
+                                    {
+                                        <div class="input-group input-group-sm">
+                                            <input id="@id" name="Valores[@d.Clave]" value="@Model.Valor(parametro)" class="form-control"
+                                                   type="number" step="0.001" inputmode="decimal"
+                                                   min="@ServicioParametros.Segundos(d.MinimoMs!.Value)" max="@ServicioParametros.Segundos(d.MaximoMs!.Value)" />
+                                            <span class="input-group-text">s</span>
+                                        </div>
+                                    }
+                                </td>
+                                <td class="small text-body-secondary">
+                                    @(d.MinimoMs is { } minimo && d.MaximoMs is { } maximo
+                                        ? $"{ServicioParametros.Segundos(minimo)} a {ServicioParametros.Segundos(maximo)} s"
+                                        : "N, S, E y O, una vez cada una")
+                                </td>
+                                <td class="small text-body-secondary">
+                                    @(parametro.ModificadoUtc is { } fecha
+                                        ? $"{HoraLocal.FechaHora(fecha)} por {parametro.ModificadoPor ?? "—"}"
+                                        : "Valor de fábrica")
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+    <div class="d-flex flex-wrap align-items-center gap-3">
+        <button type="submit" class="btn btn-primary">Guardar y aplicar</button>
+        <span class="small text-body-secondary">
+            Solo se guardan los valores que cambiaron. Cada cambio queda en el historial con su nombre de usuario.
+        </span>
+    </div>
+</form>

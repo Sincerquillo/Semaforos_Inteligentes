@@ -1,0 +1,120 @@
+﻿@inject Microsoft.Extensions.Options.IOptionsMonitor<OpcionesArduino> OpcionesArduino
+@inject IAuthorizationService Autorizacion
+@{
+    bool conSesion = User.Identity?.IsAuthenticated == true;
+    bool puedeAdministrar = conSesion && (await Autorizacion.AuthorizeAsync(User, Permisos.Administrar)).Succeeded;
+    bool puedeVerEmergencias = conSesion && (await Autorizacion.AuthorizeAsync(User, Permisos.VerEmergencias)).Succeeded;
+    bool puedeVerRendimiento = conSesion && (await Autorizacion.AuthorizeAsync(User, Permisos.VerRendimiento)).Succeeded;
+    bool puedeVerHistorial = conSesion && (await Autorizacion.AuthorizeAsync(User, Permisos.VerHistorial)).Succeeded;
+    string perfil = Enum.TryParse<PerfilUsuario>(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value, out var p)
+        ? Permisos.NombrePerfil(p) : "";
+    string controlador = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+}
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Semáforos Inteligentes</title>
+    @* Tema claro u oscuro antes de dibujar la página: el elegido o, la primera vez, el del sistema. *@
+    <script>
+        (() => {
+            let tema = null;
+            try { tema = localStorage.getItem("tema"); } catch { }
+            if (tema !== "light" && tema !== "dark") {
+                tema = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            }
+            document.documentElement.dataset.bsTheme = tema;
+        })();
+    </script>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Semaforos_Inteligentes.Web.styles.css" asp-append-version="true" />
+</head>
+<body>
+    <header>
+        @if (OpcionesArduino.CurrentValue.UsarEmulador)
+        {
+            @* Aviso obligatorio mientras el emulador está activo (sección 6.4, PC-16). *@
+            <div class="aviso-emulador text-center small py-1" role="status" id="aviso-emulador">
+                Modo emulador: la intersección A está emulada. Sus datos no vienen de la maqueta.
+            </div>
+        }
+        @* Con cinco menús, la barra se pliega por debajo de 1200 px (antes se salía de la pantalla). *@
+        <nav class="navbar navbar-expand-xl barra-principal mb-3">
+            <div class="container-fluid">
+                <a class="navbar-brand marca" asp-area="" asp-controller="Home" asp-action="Index">Semáforos Inteligentes</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+                        aria-expanded="false" aria-label="Mostrar u ocultar el menú">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="navbar-collapse collapse d-xl-inline-flex justify-content-between">
+                    <ul class="navbar-nav flex-grow-1">
+                        @if (conSesion)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link @(controlador == "Home" ? "active" : "")" asp-area="" asp-controller="Home" asp-action="Index"
+                                   aria-current="@(controlador == "Home" ? "page" : null)" id="menu-mapa">Mapa en vivo</a>
+                            </li>
+                            @if (puedeVerEmergencias)
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link @(controlador == "Emergencias" ? "active" : "")" asp-area="" asp-controller="Emergencias" asp-action="Index"
+                                       aria-current="@(controlador == "Emergencias" ? "page" : null)" id="menu-emergencias">Emergencias</a>
+                                </li>
+                            }
+                            @if (puedeVerRendimiento)
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link @(controlador == "Rendimiento" ? "active" : "")" asp-area="" asp-controller="Rendimiento" asp-action="Index"
+                                       aria-current="@(controlador == "Rendimiento" ? "page" : null)" id="menu-rendimiento">Rendimiento</a>
+                                </li>
+                            }
+                            @if (puedeVerHistorial)
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link @(controlador == "Historial" ? "active" : "")" asp-area="" asp-controller="Historial" asp-action="Index"
+                                       aria-current="@(controlador == "Historial" ? "page" : null)" id="menu-historial">Historial</a>
+                                </li>
+                            }
+                            @if (puedeAdministrar)
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link @(controlador == "Administracion" ? "active" : "")" asp-area="" asp-controller="Administracion" asp-action="Usuarios"
+                                       aria-current="@(controlador == "Administracion" ? "page" : null)" id="menu-administracion">Administración</a>
+                                </li>
+                            }
+                        }
+                    </ul>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="cambiar-tema">Cambiar el tema</button>
+                        @if (conSesion)
+                        {
+                            <span class="navbar-text small" id="usuario-actual">@User.Identity!.Name (@perfil)</span>
+                            <form asp-area="" asp-controller="Cuenta" asp-action="CerrarSesion" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">Cerrar sesión</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+    <div class="container-xxl">
+        <main role="main" class="pb-3">
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="border-top footer text-body-secondary">
+        <div class="container-xxl">
+            &copy; 2026 S.I.N.C.E.R., UNPHU
+        </div>
+    </footer>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

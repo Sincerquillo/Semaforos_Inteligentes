@@ -1,0 +1,24 @@
+﻿@model ErrorViewModel
+@{
+    ViewData["Title"] = "Error";
+}
+
+<h1>Error</h1>
+<h2>Ocurrió un error al procesar la solicitud.</h2>
+
+@if (Model.ShowRequestId)
+{
+    <p>
+        <strong>Identificador de la solicitud:</strong> <code>@Model.RequestId</code>
+    </p>
+}
+
+<h3>Modo de desarrollo</h3>
+<p>
+    En el entorno <strong>Development</strong> se muestra más información sobre el error.
+</p>
+<p>
+    <strong>No activen el entorno Development en una instalación definitiva</strong>, porque puede mostrar
+    información sensible a quien use la aplicación. Para depurar en la propia computadora, pongan la variable
+    de entorno <strong>ASPNETCORE_ENVIRONMENT</strong> en <strong>Development</strong> y reinicien la aplicación.
+</p>

@@ -1,0 +1,400 @@
+@model ResultadoRendimiento?
+@using System.Globalization
+@{
+    ViewData["Title"] = "Rendimiento";
+    var filtro = (FiltroRendimiento)ViewData["Filtro"]!;
+    string dia = filtro.Dia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    string N(double valor) => Graficas.N(valor);
+    // En los bucles, cada <text> de SVG va dentro de un <g>: suelto, Razor lo tomaría por su etiqueta especial.
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="titulo-pagina">Rendimiento</h1>
+        <p class="mb-0 text-body-secondary">Métricas descriptivas a partir de los eventos guardados. Hora de Santo Domingo.</p>
+    </div>
+</div>
+
+@* Filtros: una fila, arriba de todo lo que afectan. *@
+<form method="get" asp-action="Index" class="row g-2 align-items-end mb-2" id="filtros-rendimiento">
+    <div class="col-sm-4 col-lg-3">
+        <label for="filtro-periodo" class="form-label">Periodo</label>
+        <select id="filtro-periodo" name="periodo" class="form-select">
+            <!option value="Sesion" selected="@(filtro.Periodo == PeriodoRendimiento.Sesion)">Sesión: desde que arrancó la aplicación</!option>
+            <!option value="Dia" selected="@(filtro.Periodo == PeriodoRendimiento.Dia)">Un día</!option>
+        </select>
+    </div>
+    <div class="col-sm-4 col-lg-2">
+        <label for="filtro-dia" class="form-label">Día (con «Un día»)</label>
+        <input id="filtro-dia" name="dia" type="date" class="form-control" value="@dia" />
+    </div>
+    <div class="col-sm-4 col-lg-2">
+        <label for="filtro-interseccion" class="form-label">Intersección</label>
+        <select id="filtro-interseccion" name="interseccion" class="form-select">
+            <!option value="AB" selected="@(filtro.Interseccion == "AB")">A y B</!option>
+            <!option value="A" selected="@(filtro.Interseccion == "A")">A</!option>
+            <!option value="B" selected="@(filtro.Interseccion == "B")">B</!option>
+        </select>
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary">Ver</button>
+    </div>
+</form>
+
+@if (ViewData["ErrorBase"] is string || Model is null)
+{
+    <div class="alert alert-warning" role="alert">@(ViewData["ErrorBase"] as string ?? "No hay datos para mostrar.")</div>
+    return;
+}
+
+<p class="small text-body-secondary" id="periodo-rendimiento">
+    @if (filtro.Periodo == PeriodoRendimiento.Sesion)
+    {
+        <text>Desde el @HoraLocal.FechaHora(Model.DesdeUtc) (cuando arrancó la aplicación) hasta ahora.</text>
+    }
+    else
+    {
+        <text>El @filtro.Dia.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), de 00:00 a 24:00.</text>
+    }
+    Se cuentan <strong>activaciones de sensores</strong> (cada vez que un sensor empieza a detectar), no vehículos exactos:
+    un vehículo puede activar varios sensores, y dos muy juntos pueden contar como uno.
+</p>
+
+@* Indicadores *@
+<section class="indicadores mb-4" aria-label="Indicadores del periodo">
+    <div class="indicador">
+        <div class="indicador-nombre">Activaciones de sensores</div>
+        <div class="indicador-valor" id="valor-activaciones">@Graficas.Entero(Model.Indicadores.ActivacionesSensores)</div>
+        <div class="indicador-detalle">S1, S2 y S3 de @string.Join(" y ", Model.Intersecciones)</div>
+    </div>
+    <div class="indicador">
+        <div class="indicador-nombre">Turnos de verde</div>
+        <div class="indicador-valor" id="valor-verdes">@Graficas.Entero(Model.Indicadores.TurnosVerde)</div>
+        <div class="indicador-detalle">Cada vez que una luz pasó a verde</div>
+    </div>
+    <div class="indicador">
+        <div class="indicador-nombre">Espera media hasta el verde</div>
+        <div class="indicador-valor" id="valor-espera">@Graficas.Segundos(Model.Indicadores.EsperaMediaS)</div>
+        <div class="indicador-detalle">@Graficas.Entero(Model.Indicadores.EsperasMedidas) esperas medidas</div>
+    </div>
+    <div class="indicador">
+        <div class="indicador-nombre">Emergencias atendidas</div>
+        <div class="indicador-valor" id="valor-emergencias">@Graficas.Entero(Model.Indicadores.EmergenciasAtendidas)</div>
+        <div class="indicador-detalle">
+            @(Model.Indicadores.TiempoHastaVerdeS is { } t ? $"Hasta su verde: {Graficas.Segundos(t)} en promedio" : "Ninguna en el periodo")
+        </div>
+    </div>
+</section>
+
+@if (Model.SinDatos)
+{
+    <p class="text-body-secondary" id="sin-datos-rendimiento">
+        No hay eventos guardados en este periodo. Si la aplicación acaba de arrancar o la base de datos no recibe
+        eventos, todavía no hay nada que medir.
+    </p>
+    return;
+}
+
+@{
+    bool dosSeries = Model.Intersecciones.Count == 2;
+}
+
+@* ---------------------------------------------------------------------
+   1. Demanda por acceso: mapa de calor (una sola tinta, de claro a oscuro)
+   --------------------------------------------------------------------- *@
+@{
+    var demanda = Model.Demanda;
+    var limites = Graficas.LimitesCalor(demanda.Maximo);
+    int columnas = demanda.InicioColumnasUtc.Count;
+    const double anchoTotal = 640, izquierda = 78, derecha = 2, altoFila = 18, hueco = 2, arriba = 2, ejeAbajo = 20, separacionAB = 8;
+    double anchoCelda = (anchoTotal - izquierda - derecha - (columnas - 1) * hueco) / columnas;
+    double YFila(int i) => arriba + i * (altoFila + hueco) + (dosSeries && i >= 4 ? separacionAB : 0);
+    double altoCalor = YFila(demanda.Filas.Count - 1) + altoFila + ejeAbajo;
+    int cadaEtiqueta = Math.Max(1, (int)Math.Ceiling(columnas / 8.0));
+    string Hora(int c) => HoraLocal.DesdeUtc(demanda.InicioColumnasUtc[c]).ToString("HH:mm", CultureInfo.InvariantCulture);
+    string Rango(int c) => $"{Hora(c)}–{HoraLocal.DesdeUtc(demanda.InicioColumnasUtc[c] + demanda.Intervalo).ToString("HH:mm", CultureInfo.InvariantCulture)}";
+    string Activaciones(int n) => n == 1 ? "1 activación" : $"{Graficas.Entero(n)} activaciones";
+    string Intervalo() => demanda.Intervalo.TotalMinutes >= 60 ? $"{demanda.Intervalo.TotalHours:0} h" : $"{demanda.Intervalo.TotalMinutes:0} min";
+}
+<section class="panel" id="panel-demanda" aria-labelledby="titulo-demanda">
+    <h2 id="titulo-demanda">Demanda por acceso</h2>
+    <p class="small text-body-secondary mb-2" id="nota-demanda">
+        Activaciones de sensores de cada acceso, en intervalos de @Intervalo(). Más oscuro es más demanda.
+    </p>
+    <div class="lamina">
+        <svg class="grafica" id="grafica-demanda" viewBox="0 0 640 @N(altoCalor)" role="img"
+             aria-label="Mapa de calor de las activaciones por acceso; los valores están en la tabla de abajo">
+            @for (int f = 0; f < demanda.Filas.Count; f++)
+            {
+                var fila = demanda.Filas[f];
+                double y = YFila(f);
+                <g>
+                    <text class="etiqueta-fila" x="@N(izquierda - 8)" y="@N(y + altoFila / 2)">@fila.Interseccion · @ServicioEmergencias.Nombre(fila.Acceso)</text>
+                    @for (int c = 0; c < columnas; c++)
+                    {
+                        int valor = fila.Activaciones[c];
+                        <rect class="celda calor-@Graficas.ClaseCalor(valor, limites)" x="@N(izquierda + c * (anchoCelda + hueco))" y="@N(y)"
+                              width="@N(anchoCelda)" height="@N(altoFila)" rx="2"
+                              data-tip="@Activaciones(valor)|@fila.Interseccion · @ServicioEmergencias.Nombre(fila.Acceso), @Rango(c)"></rect>
+                    }
+                </g>
+            }
+            @for (int c = 0; c < columnas; c += cadaEtiqueta)
+            {
+                <g><text class="marca-tiempo" x="@N(izquierda + c * (anchoCelda + hueco))" y="@N(altoCalor - 5)">@Hora(c)</text></g>
+            }
+        </svg>
+        <div class="leyenda-calor" aria-label="Escala de colores">
+            <span class="paso"><i class="calor-0"></i>Ninguna</span>
+            @for (int i = 0; i < limites.Count; i++)
+            {
+                int desde = i == 0 ? 1 : limites[i - 1] + 1;
+                <span class="paso"><i class="calor-@Graficas.ClaseCalor(limites[i], limites)"></i>@(desde == limites[i] ? $"{desde}" : $"{desde}–{limites[i]}")</span>
+            }
+        </div>
+    </div>
+    <details class="mt-2">
+        <summary>Ver los datos en una tabla</summary>
+        <div class="table-responsive mt-2">
+            <table class="table table-sm tabla-datos" id="tabla-demanda">
+                <thead>
+                    <tr>
+                        <th scope="col">Acceso</th>
+                        @for (int c = 0; c < columnas; c++)
+                        {
+                            <th scope="col" class="text-end">@Hora(c)</th>
+                        }
+                        <th scope="col" class="text-end">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var fila in demanda.Filas)
+                    {
+                        <tr>
+                            <th scope="row">@fila.Interseccion · @ServicioEmergencias.Nombre(fila.Acceso)</th>
+                            @foreach (int valor in fila.Activaciones)
+                            {
+                                <td class="text-end">@valor</td>
+                            }
+                            <td class="text-end">@fila.Activaciones.Sum()</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </details>
+</section>
+
+@* ---------------------------------------------------------------------
+   2. Cómo terminó cada verde (F0-10): barras horizontales, A azul y B magenta
+   --------------------------------------------------------------------- *@
+@{
+    var motivos = Enum.GetValues<MotivoFinVerde>().Select(m => (MotivoFinVerde?)m).ToList();
+    if (Model.Fines.Any(f => f.SinDato > 0))
+    {
+        motivos.Add(null);
+    }
+    int series = Model.Fines.Count;
+    const double grosor = 12, entreSeries = 2, entreFilas = 14, izqFines = 128, finalFines = 80, arribaFines = 2, ejeFines = 18;
+    double anchoFines = anchoTotal - izqFines - finalFines;
+    double bandaFila = series * grosor + (series - 1) * entreSeries + entreFilas;
+    double altoFines = arribaFines + motivos.Count * bandaFila - entreFilas + 8 + ejeFines;
+    double baseEje = altoFines - ejeFines;
+    int Cuenta(FinesVerde f, MotivoFinVerde? m) => m is { } motivo ? f.PorMotivo[motivo] : f.SinDato;
+}
+<section class="panel" id="panel-fines" aria-labelledby="titulo-fines">
+    <h2 id="titulo-fines">Cómo terminó cada verde@(dosSeries ? "" : $" en {Model.Intersecciones[0]}")</h2>
+    <p class="small text-body-secondary mb-2">
+        Porcentaje de los verdes de cada intersección según por qué terminaron.
+        @foreach (var f in Model.Fines)
+        {
+            <text>@Graficas.NombreInterseccion(f.Interseccion): @Graficas.Entero(f.Total) verdes. </text>
+        }
+        @if (motivos.Contains(null))
+        {
+            <text>«Sin dato» son los verdes de un firmware anterior a la Fase 6B, que no informaba el motivo.</text>
+        }
+    </p>
+    <div class="lamina">
+        @if (dosSeries)
+        {
+            <div class="leyenda-series" aria-hidden="true">
+                <span><i class="serie-A"></i>@Graficas.NombreInterseccion("A")</span>
+                <span><i class="serie-B"></i>@Graficas.NombreInterseccion("B")</span>
+            </div>
+        }
+        <svg class="grafica" id="grafica-fines" viewBox="0 0 640 @N(altoFines)" role="img"
+             aria-label="Cómo terminó cada verde, en porcentaje; los valores están en la tabla de abajo">
+            @for (int k = 0; k <= 4; k++)
+            {
+                double x = izqFines + k * anchoFines / 4;
+                <g>
+                    <line class="@(k == 0 ? "base" : "rejilla")" x1="@N(x)" y1="0" x2="@N(x)" y2="@N(baseEje)"></line>
+                    <text class="marca-eje" x="@N(x)" y="@N(altoFines - 4)">@(k * 25) %</text>
+                </g>
+            }
+            @for (int i = 0; i < motivos.Count; i++)
+            {
+                var motivo = motivos[i];
+                double yFila = arribaFines + i * bandaFila;
+                double centro = yFila + (series * grosor + (series - 1) * entreSeries) / 2;
+                <g>
+                    <text class="etiqueta-fila" x="@N(izqFines - 8)" y="@N(centro)">@Graficas.NombreMotivo(motivo)</text>
+                    @for (int j = 0; j < series; j++)
+                    {
+                        var fines = Model.Fines[j];
+                        int cuenta = Cuenta(fines, motivo);
+                        double parte = fines.Total == 0 ? 0 : (double)cuenta / fines.Total;
+                        double largo = parte * anchoFines;
+                        double yBarra = yFila + j * (grosor + entreSeries);
+                        string texto = $"{Graficas.Porcentaje(cuenta, fines.Total)} ({Graficas.Entero(cuenta)})";
+                        <g>
+                            @if (largo > 0)
+                            {
+                                <path class="marca serie-@fines.Interseccion" d="@Graficas.BarraHorizontal(izqFines, yBarra, largo, grosor)" tabindex="0"
+                                      aria-label="@fines.Interseccion, @Graficas.NombreMotivo(motivo): @texto"
+                                      data-tip="@texto|@fines.Interseccion · @Graficas.NombreMotivo(motivo)"></path>
+                            }
+                            <text class="valor-barra" x="@N(izqFines + largo + 6)" y="@N(yBarra + grosor / 2)">@texto</text>
+                        </g>
+                    }
+                </g>
+            }
+        </svg>
+    </div>
+    <details class="mt-2">
+        <summary>Ver los datos en una tabla</summary>
+        <div class="table-responsive mt-2">
+            <table class="table table-sm tabla-datos" id="tabla-fines">
+                <thead>
+                    <tr>
+                        <th scope="col">Motivo</th>
+                        @foreach (var f in Model.Fines)
+                        {
+                            <th scope="col" class="text-end">@f.Interseccion: verdes</th>
+                            <th scope="col" class="text-end">@f.Interseccion: %</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var motivo in motivos)
+                    {
+                        <tr>
+                            <th scope="row">@Graficas.NombreMotivo(motivo)</th>
+                            @foreach (var f in Model.Fines)
+                            {
+                                <td class="text-end">@Cuenta(f, motivo)</td>
+                                <td class="text-end">@Graficas.Porcentaje(Cuenta(f, motivo), f.Total)</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </details>
+</section>
+
+@* ---------------------------------------------------------------------
+   3. Espera media por acceso, comparando A y B: columnas agrupadas
+   --------------------------------------------------------------------- *@
+@{
+    var accesos = Enum.GetValues<Orientacion>();
+    const double izqEspera = 46, derEspera = 4, arribaEspera = 20, altoPlot = 160, ejeEspera = 22, grosorColumna = 22;
+    double anchoGrupo = (anchoTotal - izqEspera - derEspera) / accesos.Length;
+    double maximoEspera = Model.Esperas.Where(e => e.MediaS is not null).Select(e => e.MediaS!.Value).DefaultIfEmpty(0).Max();
+    var (tope, paso) = Graficas.Escala(maximoEspera);
+    int marcas = (int)Math.Round(tope / paso);
+    double baseEspera = arribaEspera + altoPlot;
+    double altoEspera = baseEspera + ejeEspera;
+    EsperaAcceso Espera(string interseccion, Orientacion acceso) =>
+        Model.Esperas.Single(e => e.Interseccion == interseccion && e.Acceso == acceso);
+}
+<section class="panel" id="panel-esperas" aria-labelledby="titulo-esperas">
+    <h2 id="titulo-esperas">Espera media por acceso@(dosSeries ? ", A y B" : $" en {Model.Intersecciones[0]}")</h2>
+    <p class="small text-body-secondary mb-2">
+        Segundos desde que un acceso en rojo empieza a pedir paso hasta que recibe el verde. Si los vehículos se van
+        antes, esa espera no cuenta.
+    </p>
+    <div class="lamina">
+        @if (dosSeries)
+        {
+            <div class="leyenda-series" aria-hidden="true">
+                <span><i class="serie-A"></i>@Graficas.NombreInterseccion("A")</span>
+                <span><i class="serie-B"></i>@Graficas.NombreInterseccion("B")</span>
+            </div>
+        }
+        <svg class="grafica" id="grafica-esperas" viewBox="0 0 640 @N(altoEspera)" role="img"
+             aria-label="Espera media por acceso en segundos; los valores están en la tabla de abajo">
+            @for (int k = 0; k <= marcas; k++)
+            {
+                double valorEje = paso * k;
+                double y = baseEspera - altoPlot * k / marcas;
+                <g>
+                    <line class="@(k == 0 ? "base" : "rejilla")" x1="@N(izqEspera)" y1="@N(y)" x2="@N(anchoTotal - derEspera)" y2="@N(y)"></line>
+                    <text class="marca-eje eje-y" x="@N(izqEspera - 6)" y="@N(y)">@valorEje.ToString("0.#", CultureInfo.InvariantCulture) s</text>
+                </g>
+            }
+            @for (int g = 0; g < accesos.Length; g++)
+            {
+                var acceso = accesos[g];
+                double xGrupo = izqEspera + g * anchoGrupo;
+                double anchoSeries = Model.Intersecciones.Count * grosorColumna + (Model.Intersecciones.Count - 1) * 2;
+                double xInicio = xGrupo + (anchoGrupo - anchoSeries) / 2;
+                <g>
+                    <text class="marca-eje" x="@N(xGrupo + anchoGrupo / 2)" y="@N(altoEspera - 5)">@ServicioEmergencias.Nombre(acceso)</text>
+                    @for (int j = 0; j < Model.Intersecciones.Count; j++)
+                    {
+                        var espera = Espera(Model.Intersecciones[j], acceso);
+                        double x = xInicio + j * (grosorColumna + 2);
+                        double alto = espera.MediaS is { } media ? media / tope * altoPlot : 0;
+                        string texto = Graficas.Segundos(espera.MediaS);
+                        <g>
+                            @if (alto > 0)
+                            {
+                                <path class="marca serie-@espera.Interseccion" d="@Graficas.Columna(x, baseEspera, grosorColumna, alto)" tabindex="0"
+                                      aria-label="@espera.Interseccion, @ServicioEmergencias.Nombre(acceso): @texto (@espera.Cantidad esperas)"
+                                      data-tip="@texto|@espera.Interseccion · @ServicioEmergencias.Nombre(acceso), @Graficas.Entero(espera.Cantidad) esperas"></path>
+                            }
+                            <text class="valor-columna" x="@N(x + grosorColumna / 2)" y="@N(baseEspera - alto - 5)">@(espera.MediaS is null ? "—" : texto)</text>
+                        </g>
+                    }
+                </g>
+            }
+        </svg>
+    </div>
+    <details class="mt-2">
+        <summary>Ver los datos en una tabla</summary>
+        <div class="table-responsive mt-2">
+            <table class="table table-sm tabla-datos" id="tabla-esperas">
+                <thead>
+                    <tr>
+                        <th scope="col">Acceso</th>
+                        @foreach (var codigo in Model.Intersecciones)
+                        {
+                            <th scope="col" class="text-end">@codigo: espera media</th>
+                            <th scope="col" class="text-end">@codigo: esperas</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var acceso in accesos)
+                    {
+                        <tr>
+                            <th scope="row">@ServicioEmergencias.Nombre(acceso)</th>
+                            @foreach (var codigo in Model.Intersecciones)
+                            {
+                                var espera = Espera(codigo, acceso);
+                                <td class="text-end">@Graficas.Segundos(espera.MediaS)</td>
+                                <td class="text-end">@espera.Cantidad</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </details>
+</section>
+
+@section Scripts {
+    <script src="~/js/rendimiento.js" asp-append-version="true"></script>
+}

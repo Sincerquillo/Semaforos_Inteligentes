@@ -1,0 +1,57 @@
+@model EditarCuentaFormulario
+@{
+    ViewData["Title"] = "Modificar cuenta";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <h1 class="h3 mb-3">Modificar la cuenta «@Model.NombreUsuario»</h1>
+        <form asp-action="Editar" method="post" id="form-editar-cuenta">
+            <div asp-validation-summary="ModelOnly" class="fw-semibold mb-2" role="alert"></div>
+            <input type="hidden" asp-for="Id" />
+            <input type="hidden" asp-for="NombreUsuario" />
+
+            @if (Model.EsPropia)
+            {
+                <p class="small text-body-secondary">
+                    Es su propia cuenta: puede cambiar su contraseña, pero no su perfil ni su estado.
+                </p>
+                <input type="hidden" asp-for="Perfil" />
+                <input type="hidden" asp-for="Habilitado" />
+            }
+            else
+            {
+                <div class="mb-3">
+                    <label asp-for="Perfil" class="form-label"></label>
+                    <select asp-for="Perfil" class="form-select">
+                        @foreach (var perfil in Enum.GetValues<PerfilUsuario>())
+                        {
+                            <option value="@perfil">@Permisos.NombrePerfil(perfil)</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-check mb-3">
+                    <input asp-for="Habilitado" class="form-check-input" />
+                    <label asp-for="Habilitado" class="form-check-label"></label>
+                </div>
+            }
+
+            <div class="mb-3">
+                <label asp-for="NuevaContrasena" class="form-label"></label>
+                <input asp-for="NuevaContrasena" class="form-control" autocomplete="new-password" />
+                <span asp-validation-for="NuevaContrasena" class="small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="ConfirmarContrasena" class="form-label"></label>
+                <input asp-for="ConfirmarContrasena" class="form-control" autocomplete="new-password" />
+                <span asp-validation-for="ConfirmarContrasena" class="small"></span>
+            </div>
+            <button type="submit" class="btn btn-primary">Guardar</button>
+            <a asp-action="Usuarios" class="btn btn-outline-secondary">Cancelar</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

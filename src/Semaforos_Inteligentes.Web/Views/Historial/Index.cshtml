@@ -1,0 +1,106 @@
+@model ResultadoHistorial
+@{
+    ViewData["Title"] = "Historial";
+    var filtro = Model.Filtro;
+    string dia = filtro.Dia.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var rutaCsv = new Dictionary<string, string> { ["tipo"] = filtro.Tipo.ToString(), ["interseccion"] = filtro.Interseccion, ["dia"] = dia };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="titulo-pagina">Historial</h1>
+        <p class="mb-0 text-body-secondary">Lo que pasó en un día, del más reciente al más antiguo. Hora de Santo Domingo.</p>
+    </div>
+</div>
+
+@if (ViewData["ErrorBase"] is string error)
+{
+    <div class="alert alert-warning" role="alert">@error</div>
+}
+
+<form method="get" asp-action="Index" class="row g-2 align-items-end mb-3 filtros" id="filtros-historial">
+    <div class="col-sm-4 col-lg-3">
+        <label for="filtro-tipo" class="form-label">Tipo</label>
+        <select id="filtro-tipo" name="tipo" class="form-select">
+            @* <!option>: sin el tag helper, así selected="@false" no se escribe. *@
+            @foreach (var tipo in Enum.GetValues<TipoHistorial>())
+            {
+                <!option value="@tipo" selected="@(tipo == filtro.Tipo)">@ServicioHistorial.NombreTipo(tipo)</!option>
+            }
+        </select>
+    </div>
+    <div class="col-sm-4 col-lg-2">
+        <label for="filtro-interseccion" class="form-label">Intersección</label>
+        <select id="filtro-interseccion" name="interseccion" class="form-select">
+            <!option value="AB" selected="@(filtro.Interseccion == "AB")">A y B</!option>
+            <!option value="A" selected="@(filtro.Interseccion == "A")">A</!option>
+            <!option value="B" selected="@(filtro.Interseccion == "B")">B</!option>
+        </select>
+    </div>
+    <div class="col-sm-4 col-lg-2">
+        <label for="filtro-dia" class="form-label">Día</label>
+        <input id="filtro-dia" name="dia" type="date" class="form-control" value="@dia" />
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary">Ver</button>
+    </div>
+    <div class="col-auto ms-lg-auto d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-secondary" id="copiar-csv"
+                data-url="@Url.Action("Csv", rutaCsv)" disabled="@(Model.Filas.Count == 0)">Copiar como CSV</button>
+        <a class="btn btn-outline-secondary" id="descargar-csv" asp-action="Csv" asp-all-route-data="rutaCsv">Descargar CSV</a>
+    </div>
+</form>
+
+<p class="small text-body-secondary" id="resumen-historial" role="status">
+    @if (Model.Filas.Count == 0)
+    {
+        <text>No hay eventos de ese tipo ese día.</text>
+    }
+    else if (Model.Recortado)
+    {
+        <text>Se muestran los @ServicioHistorial.Limite eventos más recientes del día; elijan un tipo o una intersección para ver menos.</text>
+    }
+    else
+    {
+        <text>@Model.Filas.Count eventos.</text>
+    }
+    @if (filtro.Interseccion != "AB")
+    {
+        <text> La configuración y las sesiones no son de una intersección: aparecen con «A y B».</text>
+    }
+</p>
+
+@if (Model.Filas.Count > 0)
+{
+    <div class="table-responsive">
+        <table class="table table-sm align-middle tabla-historial" id="tabla-historial">
+            <thead>
+                <tr>
+                    <th scope="col">Hora</th>
+                    <th scope="col">Intersección</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Evento</th>
+                    <th scope="col">Usuario</th>
+                    <th scope="col">Resultado</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var fila in Model.Filas)
+                {
+                    <tr data-tipo="@fila.Tipo">
+                        <td class="text-nowrap">@HoraLocal.Hora(fila.FechaUtc)</td>
+                        <td>@fila.Interseccion</td>
+                        <td class="text-nowrap">@ServicioHistorial.NombreTipo(fila.Tipo)</td>
+                        <td>@fila.Evento</td>
+                        <td>@fila.Usuario</td>
+                        <td class="small">@fila.Resultado</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@section Scripts {
+    <script src="~/js/historial.js" asp-append-version="true"></script>
+}

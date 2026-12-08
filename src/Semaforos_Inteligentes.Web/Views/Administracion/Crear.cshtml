@@ -1,0 +1,48 @@
+@model CrearCuentaFormulario
+@{
+    ViewData["Title"] = "Crear cuenta";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <h1 class="h3 mb-3">Crear cuenta</h1>
+        <form asp-action="Crear" method="post" id="form-crear-cuenta">
+            <div asp-validation-summary="ModelOnly" class="fw-semibold mb-2" role="alert"></div>
+            <div class="mb-3">
+                <label asp-for="NombreUsuario" class="form-label"></label>
+                <input asp-for="NombreUsuario" class="form-control" autocomplete="off" />
+                <div class="form-text">De 3 a 50 caracteres: letras sin tilde, números, punto, guion o guion bajo.</div>
+                <span asp-validation-for="NombreUsuario" class="small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Perfil" class="form-label"></label>
+                <select asp-for="Perfil" class="form-select">
+                    @foreach (var perfil in Enum.GetValues<PerfilUsuario>())
+                    {
+                        <option value="@perfil">@Permisos.NombrePerfil(perfil)</option>
+                    }
+                </select>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Contrasena" class="form-label"></label>
+                <input asp-for="Contrasena" class="form-control" autocomplete="new-password" />
+                <span asp-validation-for="Contrasena" class="small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="ConfirmarContrasena" class="form-label"></label>
+                <input asp-for="ConfirmarContrasena" class="form-control" autocomplete="new-password" />
+                <span asp-validation-for="ConfirmarContrasena" class="small"></span>
+            </div>
+            <div class="form-check mb-3">
+                <input asp-for="Habilitado" class="form-check-input" />
+                <label asp-for="Habilitado" class="form-check-label"></label>
+            </div>
+            <button type="submit" class="btn btn-primary">Crear</button>
+            <a asp-action="Usuarios" class="btn btn-outline-secondary">Cancelar</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

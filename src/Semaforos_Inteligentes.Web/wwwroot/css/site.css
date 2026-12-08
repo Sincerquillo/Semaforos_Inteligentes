@@ -1,0 +1,669 @@
+/* ======================================================================
+   Semáforos Inteligentes (S.I.N.C.E.R.): estilo de la aplicación.
+   Tema oscuro: pantalla de una sala de control de tránsito.
+   Tema claro: plano de ingeniería.
+   Rojo, amarillo y verde se usan SOLO para las luces de los semáforos
+   (sección 8.3). Los sensores (detectores) van en cian y la coordinación
+   A–B en violeta.
+   ====================================================================== */
+
+:root,
+[data-bs-theme="light"] {
+  --si-fondo: #eef2f5;
+  --si-superficie: #ffffff;
+  --si-consola: #f7f9fb;
+  --si-asfalto: #c9d1d9;
+  --si-borde-via: #7c8896;
+  --si-marca: #ffffff;
+  --si-texto: #17212b;
+  --si-texto-suave: #55616e;
+  --si-linea: #d5dce3;
+  --si-detector: #0a7fb0;
+  --si-coordinacion: #6a55e0;
+  --si-coordinacion-tenue: rgba(106, 85, 224, 0.22);
+  --si-vehiculo: #3d4854;
+  --si-rojo: #d93a3f;
+  --si-amarillo: #e0a500;
+  --si-verde: #1a9e5c;
+  --si-apagado: #b7c0c9;
+  --si-velo: rgba(238, 242, 245, 0.82);
+}
+
+[data-bs-theme="dark"] {
+  --si-fondo: #131c27;
+  --si-superficie: #1a2531;
+  --si-consola: #16202b;
+  --si-asfalto: #2b3541;
+  --si-borde-via: #45515e;
+  --si-marca: #e8ecf0;
+  --si-texto: #d6dee6;
+  --si-texto-suave: #93a1af;
+  --si-linea: #2c3846;
+  --si-detector: #3cc8e6;
+  --si-coordinacion: #a08cff;
+  --si-coordinacion-tenue: rgba(160, 140, 255, 0.24);
+  --si-vehiculo: #c3ccd5;
+  --si-rojo: #e5484d;
+  --si-amarillo: #f2b705;
+  --si-verde: #23b26d;
+  --si-apagado: #3a4552;
+  --si-velo: rgba(19, 28, 39, 0.82);
+}
+
+/* Bootstrap usa los mismos colores. */
+:root,
+[data-bs-theme] {
+  --bs-body-bg: var(--si-fondo);
+  --bs-body-color: var(--si-texto);
+  --bs-secondary-color: var(--si-texto-suave);
+  --bs-border-color: var(--si-linea);
+  --bs-body-font-family: "Bahnschrift", "DIN Alternate", "D-DIN", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+}
+
+html {
+  font-size: 15px;
+  position: relative;
+  min-height: 100%;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 16px;
+  }
+}
+
+body {
+  margin-bottom: 60px;
+  line-height: 1.45;
+}
+
+h1, h2, h3 {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.btn:focus-visible, .form-control:focus, .form-select:focus, .form-check-input:focus, .nav-link:focus-visible {
+  box-shadow: 0 0 0 0.12rem var(--si-superficie), 0 0 0 0.28rem var(--si-detector);
+  outline: none;
+}
+
+.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
+  color: var(--bs-secondary-color);
+  text-align: end;
+}
+
+.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
+  text-align: start;
+}
+
+/* ---------------------------------------------------------------------
+   Barra superior
+   --------------------------------------------------------------------- */
+
+.barra-principal {
+  background: var(--si-superficie);
+  border-bottom: 1px solid var(--si-linea);
+}
+
+.barra-principal .marca {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.barra-principal .nav-link {
+  white-space: nowrap;
+}
+
+.barra-principal .nav-link.active {
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--si-detector);
+}
+
+/* Botones secundarios legibles en los dos temas (el gris de Bootstrap casi no se ve en el oscuro). */
+.btn-outline-secondary {
+  --bs-btn-color: var(--si-texto);
+  --bs-btn-border-color: var(--si-borde-via);
+  --bs-btn-hover-color: var(--si-texto);
+  --bs-btn-hover-bg: var(--si-linea);
+  --bs-btn-hover-border-color: var(--si-borde-via);
+  --bs-btn-active-color: var(--si-texto);
+  --bs-btn-active-bg: var(--si-linea);
+  --bs-btn-active-border-color: var(--si-borde-via);
+}
+
+.aviso-emulador {
+  background: var(--si-coordinacion);
+  color: #ffffff;
+}
+
+/* ---------------------------------------------------------------------
+   Mapa en vivo (Fase 7)
+   --------------------------------------------------------------------- */
+
+.titulo-pagina {
+  font-size: 1.75rem;
+  margin-bottom: 0.15rem;
+}
+
+.consola {
+  background: var(--si-consola);
+  border: 1px solid var(--si-linea);
+  border-radius: 14px;
+  padding: 1rem;
+}
+
+/* A a la izquierda y B a la derecha, como en la calle: B está al este (PC-06). */
+.consola-mapas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(2.5rem, 6vw, 4.5rem) minmax(0, 1fr);
+  grid-template-areas:
+    "titulo-a . titulo-b"
+    "dibujo-a via dibujo-b"
+    "datos-a . datos-b";
+  column-gap: 0;
+  row-gap: 0.4rem;
+}
+
+.titulo-a { grid-area: titulo-a; }
+.titulo-b { grid-area: titulo-b; }
+.dibujo-a { grid-area: dibujo-a; }
+.dibujo-b { grid-area: dibujo-b; }
+.datos-a { grid-area: datos-a; }
+.datos-b { grid-area: datos-b; }
+.via-compartida { grid-area: via; }
+
+.mapa-titulo {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.mapa-titulo strong {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.mapa-dibujo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 440px;
+}
+
+/* La calle Este de A y la Oeste de B tocan la vía compartida. */
+.dibujo-a svg { margin-left: auto; }
+.dibujo-b svg { margin-right: auto; }
+.titulo-a, .datos-a { justify-self: end; width: 100%; max-width: 440px; }
+.titulo-b, .datos-b { justify-self: start; width: 100%; max-width: 440px; }
+
+/* La vía compartida: misma altura que la calle Este–Oeste de cada dibujo (40 % a 60 %). */
+.via-compartida {
+  position: relative;
+}
+
+.via-compartida::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 40%;
+  height: 20%;
+  background: var(--si-asfalto);
+}
+
+.via-compartida::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  border-top: 1.5px dashed var(--si-marca);
+  opacity: 0.7;
+}
+
+.via-compartida.con-corredor::before {
+  background: linear-gradient(var(--si-coordinacion-tenue), var(--si-coordinacion-tenue)), var(--si-asfalto);
+}
+
+.via-compartida span {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(60% + 0.3rem);
+  font-size: 0.7rem;
+  line-height: 1.1;
+  text-align: center;
+  color: var(--si-texto-suave);
+}
+
+@media (max-width: 767.98px) {
+  .consola-mapas {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "titulo-a" "dibujo-a" "datos-a" "via" "titulo-b" "dibujo-b" "datos-b";
+  }
+
+  .mapa-dibujo svg,
+  .dibujo-a svg,
+  .dibujo-b svg {
+    margin-inline: auto;
+  }
+
+  .titulo-a, .datos-a, .titulo-b, .datos-b {
+    justify-self: center;
+  }
+
+  .via-compartida {
+    padding: 0.6rem 0;
+  }
+
+  .via-compartida::before,
+  .via-compartida::after {
+    display: none;
+  }
+
+  .via-compartida span {
+    position: static;
+    display: block;
+    font-size: 0.85rem;
+  }
+}
+
+/* Datos debajo de cada mapa */
+.mapa-datos {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.15rem 0.75rem;
+  margin: 0.6rem 0 0;
+  font-size: 0.9rem;
+}
+
+.mapa-datos .dato {
+  display: contents;
+}
+
+.mapa-datos .dato[hidden] {
+  display: none;
+}
+
+.mapa-datos dt {
+  font-weight: 400;
+  color: var(--si-texto-suave);
+}
+
+.mapa-datos dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dibujo de una intersección (SVG) */
+.calzada { fill: var(--si-asfalto); }
+.borde-calzada { fill: none; stroke: var(--si-borde-via); stroke-width: 1.5; }
+.linea-centro { stroke: var(--si-marca); stroke-width: 1.5; stroke-dasharray: 8 7; opacity: 0.7; }
+.linea-pare { stroke: var(--si-marca); stroke-width: 3; }
+.nombre-acceso { fill: var(--si-texto-suave); font-size: 13px; }
+.letra-interseccion { fill: var(--si-texto-suave); font-size: 15px; font-weight: 600; }
+.texto-fase { fill: var(--si-texto); font-size: 14px; font-weight: 600; text-anchor: middle; }
+.texto-tiempo { fill: var(--si-texto-suave); font-size: 12px; text-anchor: middle; font-variant-numeric: tabular-nums; }
+
+.cabeza-caja { fill: var(--si-superficie); stroke: var(--si-borde-via); stroke-width: 1.2; }
+.lampara { fill: var(--si-apagado); stroke: none; transition: fill 120ms linear; }
+.cabeza.luz-Rojo .lampara-roja { fill: var(--si-rojo); }
+.cabeza.luz-Amarillo .lampara-amarilla { fill: var(--si-amarillo); }
+.cabeza.luz-Verde .lampara-verde { fill: var(--si-verde); }
+
+.detector { fill: none; stroke: var(--si-detector); stroke-width: 1.5; opacity: 0.75; }
+.detector.activo { fill: var(--si-detector); opacity: 1; }
+
+.vehiculo { fill: var(--si-vehiculo); stroke: var(--si-asfalto); stroke-width: 1.5; }
+
+.posicion-fila circle { fill: var(--si-superficie); stroke: var(--si-texto-suave); stroke-width: 1.2; }
+.posicion-fila text { fill: var(--si-texto); font-size: 12px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+
+.retencion { display: none; }
+.retencion.visible { display: inline; }
+.retencion rect { fill: var(--si-coordinacion-tenue); stroke: var(--si-coordinacion); stroke-width: 1.5; }
+.retencion text { fill: var(--si-coordinacion); font-size: 12px; font-weight: 600; text-anchor: middle; }
+
+.posicion-fila { display: none; }
+.posicion-fila.visible { display: inline; }
+
+/* Con el formulario de turno manual, cada semáforo se puede elegir con un clic o con el teclado. */
+.cabeza.elegible { cursor: pointer; }
+.cabeza.elegible:focus { outline: none; }
+.cabeza.elegible:focus-visible .cabeza-caja,
+.cabeza.elegible:hover .cabeza-caja { stroke: var(--si-detector); stroke-width: 2.5; }
+
+.corredor { display: none; }
+.corredor rect { fill: var(--si-coordinacion-tenue); }
+.corredor line { stroke: var(--si-coordinacion); stroke-width: 3; stroke-dasharray: 10 12; }
+.con-corredor .corredor { display: inline; }
+.con-corredor.hacia-el-este .corredor line { animation: flujo-este 1.6s linear infinite; }
+.con-corredor.hacia-el-oeste .corredor line { animation: flujo-oeste 1.6s linear infinite; }
+
+@keyframes flujo-este { to { stroke-dashoffset: -44; } }
+@keyframes flujo-oeste { to { stroke-dashoffset: 44; } }
+
+/* Sin datos actualizados: nunca se muestran luces que podrían no ser reales (sección 3). */
+.velo { display: none; }
+.velo rect { fill: var(--si-velo); }
+.velo text { fill: var(--si-texto); font-size: 16px; font-weight: 600; text-anchor: middle; }
+.sin-datos .velo { display: inline; }
+.sin-datos .lampara { fill: none; stroke: var(--si-apagado); stroke-width: 1.5; }
+.sin-datos .detector { fill: none; opacity: 0.35; }
+
+@media (prefers-reduced-motion: reduce) {
+  .corredor line { animation: none !important; }
+  .lampara { transition: none; }
+}
+
+/* ---------------------------------------------------------------------
+   Paneles (columna lateral y debajo del mapa)
+   --------------------------------------------------------------------- */
+
+.panel {
+  border-top: 2px solid var(--si-linea);
+  padding-top: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.panel h2 {
+  font-size: 1.15rem;
+  margin-bottom: 0.5rem;
+}
+
+.panel-coordinacion {
+  border-top-color: var(--si-coordinacion);
+}
+
+.estado-coordinacion {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+/* Medidor de los 6 sensores de un sentido */
+.sentido {
+  margin-bottom: 0.6rem;
+}
+
+.sentido-nombre {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.medidor {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+  margin-top: 0.2rem;
+}
+
+.medidor span {
+  height: 8px;
+  border-radius: 2px;
+  background: var(--si-linea);
+}
+
+.medidor span.activo {
+  background: var(--si-detector);
+}
+
+.reglas {
+  font-size: 0.85rem;
+  color: var(--si-texto-suave);
+  margin-bottom: 0;
+}
+
+/* Diagrama de tiempos */
+.diagrama {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagrama .fila-nombre { fill: var(--si-texto-suave); font-size: 12px; dominant-baseline: central; }
+.diagrama .grupo-nombre { fill: var(--si-texto); font-size: 13px; font-weight: 600; dominant-baseline: central; }
+.diagrama .base { stroke: var(--si-linea); stroke-width: 1; }
+.diagrama .marca-tiempo { fill: var(--si-texto-suave); font-size: 11px; font-variant-numeric: tabular-nums; }
+.diagrama .marca-tiempo:not([text-anchor]) { text-anchor: middle; }
+.diagrama .tramo-Rojo { fill: var(--si-rojo); }
+.diagrama .tramo-Amarillo { fill: var(--si-amarillo); }
+.diagrama .tramo-Verde { fill: var(--si-verde); }
+
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  font-size: 0.85rem;
+  color: var(--si-texto-suave);
+  margin-bottom: 0.4rem;
+}
+
+.leyenda i {
+  display: inline-block;
+  width: 18px;
+  margin-right: 0.35rem;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+.leyenda .clave-verde { height: 12px; background: var(--si-verde); }
+.leyenda .clave-amarillo { height: 8px; background: var(--si-amarillo); }
+.leyenda .clave-rojo { height: 4px; background: var(--si-rojo); }
+.leyenda .clave-sin-datos { height: 1px; background: var(--si-linea); }
+
+.tabla-cambios {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------------
+   Emergencias (Fase 7B)
+   El punto de color representa la luz del acceso pedido: roja mientras
+   espera y verde durante su verde de emergencia (el texto lo dice igual).
+   --------------------------------------------------------------------- */
+.panel-emergencia {
+  border-top-color: var(--si-detector);
+}
+
+.tabla-emergencias {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabla-emergencias .descripcion {
+  max-width: 22rem;
+  overflow-wrap: anywhere;
+}
+
+.estado-emergencia {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.estado-emergencia::before {
+  content: "";
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  vertical-align: 0.05rem;
+}
+
+.estado-emergencia.estado-pendiente::before { background: var(--si-rojo); }
+.estado-emergencia.estado-verde::before { background: var(--si-verde); }
+
+/* ---------------------------------------------------------------------
+   Historial y parámetros (Fase 7C)
+   --------------------------------------------------------------------- */
+.tabla-historial,
+.tabla-parametros {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabla-parametros .celda-valor {
+  min-width: 8.5rem;
+}
+
+/* ---------------------------------------------------------------------
+   Rendimiento (Fase 7C)
+   Colores validados con validate_palette.js (guía de gráficas):
+   - A y B: azul y magenta de la paleta de referencia. Se saltan el naranja,
+     el amarillo, el verde y el rojo porque se confunden con las luces del
+     semáforo, y el violeta, que es de la coordinación. El magenta claro queda
+     bajo 3:1 sobre blanco: por eso cada barra lleva su valor escrito y hay tabla.
+   - Mapa de calor: una sola tinta (azul), pasos 250-650 en claro y 550-150 en
+     oscuro (en oscuro, poca demanda es lo más cercano al fondo).
+   --------------------------------------------------------------------- */
+[data-bs-theme="light"] {
+  --si-serie-a: #2a78d6;
+  --si-serie-b: #e87ba4;
+  --si-calor-1: #86b6ef;
+  --si-calor-2: #5598e7;
+  --si-calor-3: #2a78d6;
+  --si-calor-4: #1c5cab;
+  --si-calor-5: #104281;
+}
+
+[data-bs-theme="dark"] {
+  --si-serie-a: #3987e5;
+  --si-serie-b: #d55181;
+  --si-calor-1: #1c5cab;
+  --si-calor-2: #2a78d6;
+  --si-calor-3: #5598e7;
+  --si-calor-4: #86b6ef;
+  --si-calor-5: #b7d3f6;
+}
+
+.indicadores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+}
+
+.indicador {
+  background: var(--si-superficie);
+  border: 1px solid var(--si-linea);
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+}
+
+.indicador-nombre {
+  font-size: 0.85rem;
+  color: var(--si-texto-suave);
+}
+
+.indicador-valor {
+  font-size: 1.9rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.indicador-detalle {
+  font-size: 0.8rem;
+  color: var(--si-texto-suave);
+}
+
+.lamina {
+  background: var(--si-superficie);
+  border: 1px solid var(--si-linea);
+  border-radius: 6px;
+  padding: 0.75rem;
+  overflow-x: auto;
+}
+
+.grafica {
+  display: block;
+  width: 100%;
+  min-width: 560px;   /* en el celular se desplaza de lado y el texto sigue legible */
+  height: auto;
+}
+
+.grafica text {
+  fill: var(--si-texto-suave);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grafica .etiqueta-fila { fill: var(--si-texto); font-size: 12px; text-anchor: end; dominant-baseline: central; }
+.grafica .marca-tiempo { text-anchor: start; }
+.grafica .marca-eje { text-anchor: middle; }
+.grafica .marca-eje.eje-y { text-anchor: end; dominant-baseline: central; }
+.grafica .valor-barra { fill: var(--si-texto); dominant-baseline: central; }
+.grafica .valor-columna { fill: var(--si-texto); text-anchor: middle; }
+.grafica .rejilla { stroke: var(--si-linea); stroke-width: 1; }
+.grafica .base { stroke: var(--si-borde-via); stroke-width: 1; }
+
+.serie-A { fill: var(--si-serie-a); background: var(--si-serie-a); }
+.serie-B { fill: var(--si-serie-b); background: var(--si-serie-b); }
+
+.celda.calor-0 { fill: var(--si-linea); opacity: 0.5; }
+.calor-1 { fill: var(--si-calor-1); background: var(--si-calor-1); }
+.calor-2 { fill: var(--si-calor-2); background: var(--si-calor-2); }
+.calor-3 { fill: var(--si-calor-3); background: var(--si-calor-3); }
+.calor-4 { fill: var(--si-calor-4); background: var(--si-calor-4); }
+.calor-5 { fill: var(--si-calor-5); background: var(--si-calor-5); }
+
+.grafica .marca:hover,
+.grafica .marca:focus-visible,
+.grafica .celda:hover {
+  opacity: 0.8;
+  outline: none;
+}
+
+.grafica .marca:focus-visible {
+  stroke: var(--si-texto);
+  stroke-width: 1.5;
+}
+
+.leyenda-series,
+.leyenda-calor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  font-size: 0.85rem;
+  color: var(--si-texto-suave);
+}
+
+.leyenda-series { margin-bottom: 0.4rem; }
+.leyenda-calor { margin-top: 0.5rem; }
+
+.leyenda-series i,
+.leyenda-calor i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 0.35rem;
+  border-radius: 3px;
+  vertical-align: -2px;
+}
+
+.leyenda-calor i.calor-0 { background: var(--si-linea); }
+
+.tabla-datos {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.burbuja-grafica {
+  position: absolute;
+  z-index: 1080;
+  pointer-events: none;
+  background: var(--si-superficie);
+  color: var(--si-texto);
+  border: 1px solid var(--si-linea);
+  border-radius: 6px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.85rem;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  max-width: 18rem;
+}
+
+.burbuja-grafica strong { display: block; font-size: 0.95rem; }
+.burbuja-grafica span { color: var(--si-texto-suave); }

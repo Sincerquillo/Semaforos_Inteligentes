@@ -1,0 +1,36 @@
+@model IniciarSesionFormulario
+@{
+    ViewData["Title"] = "Iniciar sesión";
+}
+
+<div class="row justify-content-center">
+    <div class="col-sm-10 col-md-6 col-lg-4">
+        <h1 class="h3 mb-1 text-center">Sistema de Semáforos Inteligentes</h1>
+        <p class="text-center text-body-secondary mb-4">Inicie sesión para continuar</p>
+
+        @if (ViewData["Aviso"] is string aviso)
+        {
+            <div class="alert alert-secondary small" role="status">@aviso</div>
+        }
+
+        <form asp-action="IniciarSesion" method="post" id="form-inicio-sesion">
+            <div asp-validation-summary="ModelOnly" class="fw-semibold mb-2" role="alert"></div>
+            <input type="hidden" asp-for="ReturnUrl" />
+            <div class="mb-3">
+                <label asp-for="NombreUsuario" class="form-label"></label>
+                <input asp-for="NombreUsuario" class="form-control" autocomplete="username" autofocus />
+                <span asp-validation-for="NombreUsuario" class="small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Contrasena" class="form-label"></label>
+                <input asp-for="Contrasena" class="form-control" autocomplete="current-password" />
+                <span asp-validation-for="Contrasena" class="small"></span>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Entrar</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

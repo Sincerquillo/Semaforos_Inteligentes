@@ -1,0 +1,215 @@
+﻿@model InicioViewModel
+@{
+    ViewData["Title"] = "Mapa en vivo";
+    var baseDatos = Model.BaseDatos;
+    var parametros = Model.Coordinacion.Parametros;
+    bool aEmulada = Model.Arduino.UsarEmulador;
+    string Segundos(int ms) => (ms / 1000.0).ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("es-DO"));
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="titulo-pagina">Mapa en vivo</h1>
+        <p class="mb-0 text-body-secondary">A es la maqueta y B, la intersección virtual que está al este de A.</p>
+    </div>
+    <p class="mb-0 small text-body-secondary" id="estado-actualizacion" role="status">Consultando el estado…</p>
+</div>
+
+@if (TempData["Aviso"] is string aviso)
+{
+    <div class="alert alert-secondary" role="status" id="aviso-accion">@aviso</div>
+}
+
+<div class="row g-4">
+    <div class="col-xl-8">
+        <section class="consola mb-4" aria-label="Mapa de las intersecciones A y B">
+            <div class="consola-mapas">
+                <h2 class="mapa-titulo titulo-a"><strong>A</strong> <span id="origen-a">@(aEmulada ? "Emulador de la maqueta" : "Maqueta (Arduino)")</span></h2>
+                <h2 class="mapa-titulo titulo-b"><strong>B</strong> <span>Virtual, datos simulados</span></h2>
+
+                <div class="mapa-dibujo dibujo-a" id="mapa-a"><partial name="_DibujoInterseccion" model="@("A")" /></div>
+                <div class="via-compartida" id="via-compartida"><span>Vía compartida</span></div>
+                <div class="mapa-dibujo dibujo-b" id="mapa-b"><partial name="_DibujoInterseccion" model="@("B")" /></div>
+
+                @foreach (var letra in new[] { "a", "b" })
+                {
+                    <div class="datos-@letra">
+                        <dl class="mapa-datos" id="datos-@letra">
+                            <div class="dato"><dt>Conexión</dt><dd id="conexion-@letra">Consultando…</dd></div>
+                            <div class="dato"><dt>Fase</dt><dd id="fase-@letra">—</dd></div>
+                            <div class="dato"><dt>Fila</dt><dd id="fila-@letra">—</dd></div>
+                            <div class="dato"><dt>Coordinación</dt><dd id="coordinacion-@letra">—</dd></div>
+                            <div class="dato" id="dato-emergencia-@letra" hidden><dt>Emergencia</dt><dd id="emergencia-@letra"></dd></div>
+                            <div class="dato" id="dato-manual-@letra" hidden><dt>Turno manual</dt><dd id="manual-@letra"></dd></div>
+                            <div class="dato" id="dato-trafico-@letra" hidden><dt>Tráfico</dt><dd id="trafico-@letra"></dd></div>
+                        </dl>
+                        <p class="small text-body-secondary mt-1 mb-0" id="detalle-@letra"></p>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="panel" id="panel-diagrama" aria-labelledby="titulo-diagrama">
+            <h2 id="titulo-diagrama">Diagrama de tiempos</h2>
+            <p class="small text-body-secondary mb-2">Las luces de cada acceso en los últimos 2 minutos. La altura también indica el color.</p>
+            <div class="leyenda" aria-hidden="true">
+                <span><i class="clave-verde"></i>Verde</span>
+                <span><i class="clave-amarillo"></i>Amarillo</span>
+                <span><i class="clave-rojo"></i>Rojo</span>
+                <span><i class="clave-sin-datos"></i>Sin datos</span>
+            </div>
+            <svg class="diagrama" id="diagrama-tiempos" viewBox="0 0 640 214" role="img"
+                 aria-label="Luces de A y B en los últimos 2 minutos; el detalle está en la tabla de cambios"></svg>
+            <details class="mt-2">
+                <summary>Ver los cambios en una tabla</summary>
+                <div class="table-responsive mt-2">
+                    <table class="table table-sm tabla-cambios" id="tabla-cambios">
+                        <thead><tr><th scope="col">Hora</th><th scope="col">Intersección</th><th scope="col">Acceso</th><th scope="col">Luz</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </details>
+        </section>
+    </div>
+
+    <div class="col-xl-4">
+        <section class="panel panel-coordinacion" id="panel-coordinacion" aria-labelledby="titulo-coordinacion">
+            <h2 id="titulo-coordinacion">Coordinación A–B</h2>
+            <p class="estado-coordinacion" id="coordinacion-estado">Consultando…</p>
+            <p class="small" id="coordinacion-detalle"></p>
+            <div id="coordinacion-sentidos"></div>
+            <p class="reglas">
+                El corredor se activa con los 6 sensores de un sentido llenos @Segundos(parametros.ActivacionMs) s y dura
+                hasta @Segundos(parametros.MaximoCorredorMs) s si esperan vehículos en Norte o Sur. Una vía está llena con sus
+                3 sensores activos @Segundos(parametros.SaturacionMs) s; el acceso que la alimenta espera como máximo
+                @Segundos(parametros.RetencionMaximaMs) s.
+            </p>
+        </section>
+
+        @if (Model.PuedePedirTurnoManual)
+        {
+            @* Turno manual (sección 8.4). También se puede elegir el acceso tocando su semáforo en el mapa. *@
+            <section class="panel" id="panel-turno-manual" aria-labelledby="titulo-turno-manual">
+                <h2 id="titulo-turno-manual">Turno manual</h2>
+                <form asp-controller="Acciones" asp-action="TurnoManual" method="post" id="form-turno-manual" class="row g-2">
+                    <div class="col-5">
+                        <label asp-for="TurnoManual.Interseccion" class="form-label"></label>
+                        <select asp-for="TurnoManual.Interseccion" class="form-select">
+                            <option value="A">A</option>
+                            <option value="B">B</option>
+                        </select>
+                    </div>
+                    <div class="col-7">
+                        <label asp-for="TurnoManual.Acceso" class="form-label"></label>
+                        <select asp-for="TurnoManual.Acceso" asp-items="Html.GetEnumSelectList<Orientacion>()" class="form-select"></select>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="TurnoManual.Motivo" class="form-label"></label>
+                        <input asp-for="TurnoManual.Motivo" class="form-control" maxlength="200" placeholder="Por ejemplo: prueba de la maqueta" />
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary">Pedir turno manual</button>
+                    </div>
+                </form>
+                <p class="small text-body-secondary mb-0 mt-2">
+                    También pueden elegir el acceso tocando su semáforo en el mapa. El controlador respeta el verde mínimo,
+                    pasa por amarillo y despeje, y rechaza la orden si el acceso no tiene vehículos, si el corredor
+                    Este–Oeste está activo o si el acceso está retenido.
+                </p>
+            </section>
+        }
+
+        @if (Model.PuedeControlarSimulacion)
+        {
+            <section class="panel" id="panel-trafico" aria-labelledby="titulo-trafico">
+                <h2 id="titulo-trafico">Tráfico simulado</h2>
+                <form asp-controller="Acciones" asp-action="Trafico" method="post" id="form-trafico" class="row g-2">
+                    <div class="col-12">
+                        <label asp-for="Trafico.Interseccion" class="form-label"></label>
+                        <select asp-for="Trafico.Interseccion" class="form-select">
+                            <option value="B">B (virtual)</option>
+                            @if (aEmulada)
+                            {
+                                <option value="A">A (emulador)</option>
+                                <option value="AB">A y B</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Trafico.Escenario" class="form-label"></label>
+                        <select asp-for="Trafico.Escenario" class="form-select">
+                            @foreach (var escenario in Enum.GetValues<EscenarioTrafico>())
+                            {
+                                <option value="@escenario.ToString()">@EscenariosTrafico.Nombre(escenario)</option>
+                            }
+                            @if (Model.PuedeCrearEmergencia)
+                            {
+                                <option value="@EscenariosTrafico.Ambulancia">Ambulancia (solo B): crea una solicitud de emergencia</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Trafico.LlegadasPorMinuto" class="form-label"></label>
+                        <select asp-for="Trafico.LlegadasPorMinuto" class="form-select">
+                            @foreach (var (valor, nombre) in EscenariosTrafico.Intensidades)
+                            {
+                                string texto = valor.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                                <option value="@texto">@nombre: @texto vehículos por minuto en cada acceso</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary">Aplicar escenario</button>
+                    </div>
+                </form>
+                <p class="small text-body-secondary mb-0 mt-2">
+                    @(aEmulada
+                        ? "Con el emulador activo, el escenario también se puede aplicar a A."
+                        : "Con el Arduino, los escenarios de A se arman con los carritos en la maqueta.")
+                </p>
+                @if (Model.PuedeCrearEmergencia)
+                {
+                    <p class="small text-body-secondary mb-0 mt-2" id="nota-ambulancia">
+                        «Ambulancia» no cambia el tráfico: crea a su nombre una solicitud de emergencia real en un acceso de B
+                        elegido al azar. Pueden seguirla en <a asp-controller="Emergencias" asp-action="Index">Emergencias</a>.
+                    </p>
+                }
+            </section>
+        }
+
+        <section class="panel" id="panel-sistema" aria-labelledby="titulo-sistema">
+            <h2 id="titulo-sistema">Sistema</h2>
+            <dl class="mapa-datos">
+                <div class="dato"><dt>Puerto del Arduino</dt><dd>@(string.IsNullOrWhiteSpace(Model.Arduino.Puerto) ? "Sin configurar" : Model.Arduino.Puerto)</dd></div>
+                <div class="dato"><dt>Velocidad</dt><dd>@Model.Arduino.Baudios baudios</dd></div>
+                <div class="dato"><dt>Emulador de A</dt><dd>@(aEmulada ? "Activado" : "Desactivado")</dd></div>
+                <div class="dato"><dt>Base de datos</dt><dd id="estado-base-datos">@baseDatos.Mensaje</dd></div>
+            </dl>
+            @if (baseDatos.ScriptsPendientes.Count > 0)
+            {
+                <p class="small mt-2 mb-1">Ejecuten, en este orden, los scripts de <code>database/scripts</code>:</p>
+                <ul class="small mb-0">
+                    @foreach (var script in baseDatos.ScriptsPendientes)
+                    {
+                        <li><code>@script</code></li>
+                    }
+                </ul>
+            }
+            else if (baseDatos.Conectada)
+            {
+                <p class="small text-body-secondary mt-2 mb-0">
+                    Datos de referencia: @baseDatos.Intersecciones intersecciones, @baseDatos.Accesos accesos,
+                    @baseDatos.Sensores sensores y @baseDatos.Parametros parámetros.
+                </p>
+            }
+            <p class="small text-body-secondary mt-2 mb-0">
+                El puerto, la velocidad y el emulador se leen de la sección <code>Arduino</code> de <code>appsettings.json</code>
+                y de los <em>user secrets</em> de esta computadora.
+            </p>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/mapa.js" asp-append-version="true"></script>
+}
